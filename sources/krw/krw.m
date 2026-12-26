@@ -2491,12 +2491,26 @@ static void KSLideLogToContext(void *opaque, const char *message) {
         _profile->zeroMapCount == 1 && !result.exceptionRaised &&
         result.loaded && result.programHandle != 0 &&
         result.numInputs == 8 && result.numOutputs == 1 && !result.loadError;
-    if (!h12Completed &&
+    // Generated subtype carriers (A16 subtype 6 and the other non-H12
+    // subtypes) are accepted by the loader and complete normally; only the
+    // H12 native graph was pinned to a strict input/output shape.  Accept a
+    // clean load for those subtypes as well.
+    BOOL generatedCompleted = _profile->hwxCPUSubtype != 3 &&
+        _profile->zeroMapCount == 1 && !result.exceptionRaised &&
+        result.loaded && result.programHandle != 0 && !result.loadError;
+    if (generatedCompleted) {
+        [self emit:[NSString stringWithFormat:
+            @"ZERO64 GENERATED_LOADED subtype=%u in=%u out=%u handle=%llu",
+            _profile->hwxCPUSubtype, result.numInputs, result.numOutputs,
+            result.programHandle]];
+    }
+    BOOL completed = h12Completed || generatedCompleted;
+    if (!completed &&
         ![self expectedFailResult:result op:@"zero64" error:error]) return NO;
     if (loadResult) *loadResult = result;
     [self emit:[NSString stringWithFormat:
         @"zero64 issued target=%@ transport=%@ elapsed_ms=%llu",
-        Hex64(address), h12Completed ? @"loaded" : @"post-store-reject",
+        Hex64(address), completed ? @"loaded" : @"post-store-reject",
         ElapsedMilliseconds(operationStart)]];
     return YES;
 }
@@ -2584,14 +2598,24 @@ static void KSLideLogToContext(void *opaque, const char *message) {
     BOOL h18Completed = _profile->zeroMapCount == 2 &&
         !result.exceptionRaised && result.loaded && result.programHandle != 0 &&
         result.numInputs == 7 && result.numOutputs == 1;
-    if (!h18Completed &&
+    BOOL generatedCompleted = _profile->zeroMapCount == 1 &&
+        !result.exceptionRaised && result.loaded &&
+        result.programHandle != 0 && !result.loadError;
+    if (generatedCompleted && !h18Completed) {
+        [self emit:[NSString stringWithFormat:
+            @"MAX64 GENERATED_LOADED subtype=%u in=%u out=%u handle=%llu",
+            _profile->hwxCPUSubtype, result.numInputs, result.numOutputs,
+            result.programHandle]];
+    }
+    BOOL completed = h18Completed || generatedCompleted;
+    if (!completed &&
         ![self expectedFailResult:result op:@"write64_max" error:error]) return NO;
     if (loadResult) *loadResult = result;
     if (!_suppressLogging) {
         [self emit:[NSString stringWithFormat:
             @"write64_max issued target=%@ value=%@ transport=%@ elapsed_ms=%llu",
             Hex64(address), Hex64(value),
-            h18Completed ? @"loaded" : @"post-store-reject",
+            completed ? @"loaded" : @"post-store-reject",
             ElapsedMilliseconds(operationStart)]];
     }
     return YES;
@@ -3194,7 +3218,17 @@ static void KSLideLogToContext(void *opaque, const char *message) {
         _profile->zeroMapCount == 2 && result &&
         !result.exceptionRaised && result.loaded && result.programHandle != 0 &&
         result.numInputs == 16 && result.numOutputs == 2 && !result.loadError;
-    if (!result || (!h18Completed &&
+    BOOL generatedCompleted = result && _profile->zeroMapCount == 1 &&
+        !result.exceptionRaised && result.loaded &&
+        result.programHandle != 0 && !result.loadError;
+    if (generatedCompleted && !h18Completed) {
+        [self emit:[NSString stringWithFormat:
+            @"EXACT64 GENERATED_LOADED subtype=%u in=%u out=%u handle=%llu",
+            _profile->hwxCPUSubtype, result.numInputs, result.numOutputs,
+            result.programHandle]];
+    }
+    BOOL exactCompleted = h18Completed || generatedCompleted;
+    if (!result || (!exactCompleted &&
         ![self expectedFailResult:result op:@"write64_exact" error:error])) {
         _exactScratchReady = NO;
         if (!result && error && !*error) {
@@ -3206,7 +3240,7 @@ static void KSLideLogToContext(void *opaque, const char *message) {
     [self emit:[NSString stringWithFormat:
         @"write64_exact PASS target=%@ value=%@ transport=%@ transient_target_zero=0 controls_ms=%llu carrier_ms=%llu total_ms=%llu",
         Hex64(address), Hex64(value),
-        h18Completed ? @"loaded" : @"post-store-reject", controlsMs, carrierMs,
+        exactCompleted ? @"loaded" : @"post-store-reject", controlsMs, carrierMs,
         ElapsedMilliseconds(exactStart)]];
     // Every direct exact invocation borrows the read graph's aux/envelope
     // links for its descriptor vector. Force the next read to republish the
