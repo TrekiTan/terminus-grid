@@ -384,7 +384,12 @@ static const KRWTargetProfile kProfiles[] = {
         .imageSize = 0x3e9c000ULL,
         .traceRingBase = 0xfffffff00ae66050ULL,
         .traceRingCounter = 0xfffffff00ae7e050ULL,
-        .scratchBase = 0xfffffff00ae7b050ULL,
+        // The ring-tail scratch (traceRingCounter - 0x3000) panicked this
+        // device during the exact-scratch writes: the IOMobileGraphics
+        // trace ring is live.  Use the final 0x3000 bytes of the kernel
+        // __DATA segment's BSS linker padding instead (the placement that
+        // already survived krw_init before).
+        .scratchBase = 0xfffffff00ad6d000ULL,
         .scratchSize = 0x3000ULL,
         .textExecBase = 0xfffffff00a164000ULL,
         .textExecProbeSize = 0x100000ULL,
