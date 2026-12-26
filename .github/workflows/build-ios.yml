@@ -1,0 +1,98 @@
+name: build-ios
+
+# Builds the demo app (which now contains the Icon Grid tool) as an
+# UNSIGNED Apple .app bundle on a GitHub-hosted macOS runner.
+# The artifact is a zip that contains Demo.app; it must be signed before
+# installation (e.g. with AltStore / SideStore / Sideloadly / zsign).
+#
+# Trigger: Actions tab -> "build-ios" -> "Run workflow" (or push to main).
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+    paths:
+      - "demo/**"
+      - "sources/**"
+      - "third_party/**"
+      - ".github/workflows/build-ios.yml"
+
+jobs:
+  build:
+    # xcode-27 = macOS arm64 runner with Xcode 27 / iOS 27 SDK.  The project
+    # needs the iOS 27 SDK (host_statistics64 layout differs on the 26 SDK).
+    runs-on: xcode-27
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: List schemes and targets
+        run: |
+          xcodebuild -list -project demo/Demo.xcodeproj || true
+
+      - name: Show Xcode / SDK versions
+        run: |
+          ls -1 /Applications | grep -i xcode || true
+          xcode-select -p || true
+          xcodebuild -version || true
+          xcrun --sdk iphoneos --show-sdk-path || true
+          xcrun --sdk iphoneos --show-sdk-version || true
+
+      - name: Select Xcode (newest installed)
+        run: |
+          # Prefer the newest Xcode_27*.app; fall back to whatever is selected.
+          APP=$(ls -d /Applications/Xcode_27*.app 2>/dev/null | sort -V | tail -1)
+          if [ -n "$APP" ]; then
+            sudo xcode-select -s "$APP/Contents/Developer"
+          fi
+          xcodebuild -version
+
+      - name: Build Demo.app (unsigned, arm64e)
+        run: |
+          set -o pipefail
+          # ARCHS=arm64e comes from the project settings (xcodebuild is not
+          # given -arch so the project's arm64e stays in effect).
+          xcodebuild \
+            -project demo/Demo.xcodeproj \
+            -scheme Demo \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGN_ENTITLEMENTS="" \
+            DEVELOPMENT_TEAM="" \
+            PROVISIONING_PROFILE_SPECIFIER="" \
+            ONLY_ACTIVE_ARCH=NO \
+            build 2>&1 | tee build.log | tail -80
+
+      - name: Verify product
+        run: |
+          APP="build/Build/Products/Release-iphoneos/Demo.app"
+          ls -la "$APP"
+          file "$APP/Demo" || true
+          otool -l "$APP/Demo" | grep -A3 LC_BUILD_VERSION || true
+
+      - name: Package Demo.app as zip
+        run: |
+          APP="build/Build/Products/Release-iphoneos/Demo.app"
+          ditto -c -k --sequesterRsrc --keepParent "$APP" Demo-unsigned.zip
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Demo-unsigned-zip
+          path: Demo-unsigned.zip
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: build.log
+          if-no-files-found: ignore
+          retention-days: 7
