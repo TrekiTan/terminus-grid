@@ -3717,6 +3717,25 @@ static void KSLideLogToContext(void *opaque, const char *message) {
         restoreVerified = restoreIssued && relayRestored &&
             RelayBytesEqual(relayBefore, relayRestored,
                             _profile->hostVMInfo64Size);
+        if (!restoreVerified) {
+            // Diagnostics: which qwords differ between the frozen baseline
+            // and the post-restore snapshot.
+            NSMutableString *diff = [NSMutableString string];
+            if (relayBefore && relayRestored) {
+                for (NSUInteger off = 0;
+                     off + 8 <= _profile->hostVMInfo64Size; off += 8) {
+                    uint64_t a = Read64(relayBefore, off);
+                    uint64_t b = Read64(relayRestored, off);
+                    if (a == b) continue;
+                    [diff appendFormat:@" +%zx:%llx->%llx", off,
+                        (unsigned long long)a, (unsigned long long)b];
+                }
+            }
+            [self emit:[NSString stringWithFormat:
+                @"KREAD RESTORE_DIFF before_len=%lu after_len=%lu diffs:%@",
+                (unsigned long)relayBefore.length,
+                (unsigned long)relayRestored.length, diff]];
+        }
         // A completed read can republish owned lanes after the first restore
         // batch. Compare the snapshot, reapply only differing qwords, and
         // bound the retry count.
