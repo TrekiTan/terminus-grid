@@ -357,13 +357,15 @@ static const KRWTargetProfile kProfiles[] = {
         // iPhone 14 Pro (iPhone15,2, T8120 / A16, arm64e) on iOS 27.0.1
         // (24A446).  Every kernel address below is derived from the exact
         // 24A446 release kernelcache (xnu-13432.2.10, RELEASE_ARM64_T8120;
-        // sha256 21a5fb87331651900521616a94e0222f4ff8e6ed53af6679bea3a1f440271abb).
-        // The ANE driver is AppleH11ANEInterface, the same H11 family as
-        // iPhone12,1/24B156, so the carrier geometry is the validated H11
-        // set.  The host_statistics64 cache table is at 0xfffffff00aca00c8
-        // (stride 0x28); entry 1 resolves to 0xfffffff00ad2d650, flavor 3 to
-        // table index 7 (0xfffffff00ad2d8ec) and flavor 5 to index 2
-        // (0xfffffff00ad2d7f0) via the chained fixups in the exact image.
+        // sha256 21a5fb87331651900521616a94e0222f4ff8e6ed53af6679bea3a1f440271abb)
+        // and the ANE geometry from the 24A446 AppleH11ANEInterface kext
+        // (OffsetFinder2 / c22dev).  The A16 HWX subtype is 6: read sink
+        // planes 237/238, write 93/94, post-object link 0x2710, with the
+        // generated read_s6/zero_s6 carriers; capabilities come from that
+        // plan's direct-exact baseline (0xfef, NoTargetZero).  The scratch
+        // window is the final 0x3000 bytes of the live IOMobileGraphics
+        // trace ring (ending at traceRingCounter), the same placement the
+        // validated 24A446 x1 rows use.
         .identifier = "iphone15,2-24A446",
         .machine = "iPhone15,2",
         .build = "24A446",
@@ -371,22 +373,18 @@ static const KRWTargetProfile kProfiles[] = {
             KRWCapabilityBootKCWrite |
             KRWCapabilityUnalignedBufferIO |
             KRWCapabilityExactRelayRestore |
-            KRWCapabilityTransientZeroWrite |
             KRWCapabilityArbitraryMappedRead |
             KRWCapabilityArbitraryMappedWrite |
             KRWCapabilityCrossQwordIO |
             KRWCapabilityCrossPageIO |
             KRWCapabilityNeighborPreserving |
+            KRWCapabilityNoTargetZero |
             KRWCapabilityPersistentLifecycle,
         .staticKernelBase = 0xfffffff00700c000ULL,
         .imageSize = 0x3e9c000ULL,
         .traceRingBase = 0xfffffff00ae66050ULL,
         .traceRingCounter = 0xfffffff00ae7e050ULL,
-        // The kernel __DATA segment ends at 0xfffffff00ad70000; its
-        // file-backed data stops at 0xfffffff00acc4000 and the rest is BSS
-        // linker padding.  Use the final page-aligned 0x3000 bytes of that
-        // padding, the same convention as the 24B156 H11 profiles.
-        .scratchBase = 0xfffffff00ad6d000ULL,
+        .scratchBase = 0xfffffff00ae7b050ULL,
         .scratchSize = 0x3000ULL,
         .textExecBase = 0xfffffff00a164000ULL,
         .textExecProbeSize = 0x100000ULL,
@@ -401,29 +399,29 @@ static const KRWTargetProfile kProfiles[] = {
         .bulkReadAckDataBase = 0xfffffff00ad2d7f0ULL,
         .bulkReadAckFlavor = 5,
         .bulkReadAckCount = 12,
-        .readPostObjectLinkOffset = 0,
-        .readSinkLowPlane = 235,
-        .readSinkHighPlane = 236,
-        .hwxCPUSubtype = 3,
-        .readTemplate = "read_h12_template",
+        .readPostObjectLinkOffset = 0x2710,
+        .readSinkLowPlane = 237,
+        .readSinkHighPlane = 238,
+        .hwxCPUSubtype = 6,
+        .readTemplate = "read_s6_template",
         .readTemplateSize = 65536,
         .readTemplateSHA256 =
-            "d877368e572f5f2fb95f4a4597ad199b2cae84e4f7d574418e3272fc045bd20b",
+            "51f58675461f9581c129241d1a24dd031802d291e31c96b8470df7eb5407ba9a",
         .writeTemplate = "write_max_template",
         .writeTemplateSize = 81920,
         .writeTemplateSHA256 =
             "e42142a4703dc6f575eda8ce3b3044a77a4b35b51b22a731455c3585d188e280",
-        .writeLowPlane = 91,
-        .writeHighPlane = 92,
+        .writeLowPlane = 93,
+        .writeHighPlane = 94,
         .exactBindVectorOffset = 0x160,
         .exactWriteTemplate = "write_exact6_template",
         .exactWriteTemplateSize = 81920,
         .exactWriteTemplateSHA256 =
             "8c176a4379c7c7ad30558ba5452c3f1f573f7b3bb430ddff48ae14a08cc8b636",
-        .zeroTemplate = "zero_h12_template",
+        .zeroTemplate = "zero_s6_template",
         .zeroTemplateSize = 65536,
         .zeroTemplateSHA256 =
-            "f2bd0dbb4838a10763c8ba381cbedc551528b7c7dc40f285e0e1fd6e2fad16dc",
+            "033b23a9b4f4d9cca3fd2621b0ffca87e0aa706f16e91f66a9d2d991206ff931",
         .zeroMapCount = 1,
     },
     {
