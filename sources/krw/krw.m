@@ -3993,6 +3993,24 @@ static void KSLideLogToContext(void *opaque, const char *message) {
             @"bulk acknowledgement-cache prime failed kr=0x%x count=%u",
             hostReturn, hostCount] code:84 error:error];
     }
+    {
+        // Diagnostics: what does the ack flavour return after priming and
+        // before any freeze/redirect, and what do the record fields hold?
+        uint64_t p0 = 0, p1 = 0;
+        if (ackPrime.length >= 16) {
+            memcpy(&p0, ackPrime.bytes, 8);
+            memcpy(&p1, (const uint8_t *)ackPrime.bytes + 8, 8);
+        }
+        uint64_t r0 = 0, r8 = 0, r10 = 0, rd = 0;
+        krw_kreadbuf(ackControl, &r0, 8);
+        krw_kreadbuf(ackControl + 8, &r8, 8);
+        krw_kreadbuf(ackControl + 0x10, &r10, 8);
+        krw_kreadbuf(ackControl + 0x18, &rd, 8);
+        [self emit:[NSString stringWithFormat:
+            @"KBULK DIAG ack prime q0=%@ q1=%@ rec[0]=%@ rec[8]=%@ rec[0x10]=%@ data(rec+0x18)=%@",
+            Hex64(p0), Hex64(p1), Hex64(r0), Hex64(r8), Hex64(r10),
+            Hex64(rd)]];
+    }
 
     // Publish cleanup state before either record is frozen. A carrier error
     // can still leave its mapped store visible, so teardown must be able to
@@ -4038,6 +4056,13 @@ static void KSLideLogToContext(void *opaque, const char *message) {
             cleanupError ? [NSString stringWithFormat:@" (%@)",
                 cleanupError.localizedDescription] : @""]
                          code:84 error:error];
+    }
+    {
+        uint64_t f0 = 0, f1 = 0;
+        memcpy(&f0, ackFrozen.bytes, 8);
+        memcpy(&f1, (const uint8_t *)ackFrozen.bytes + 8, 8);
+        [self emit:[NSString stringWithFormat:
+            @"KBULK DIAG ack frozen q0=%@ q1=%@", Hex64(f0), Hex64(f1)]];
     }
 
     _bulkReadAckPointerUncertain = YES;
